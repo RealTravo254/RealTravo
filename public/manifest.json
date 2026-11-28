@@ -1,0 +1,31 @@
+{
+  "id": "/?source=pwa",
+  "short_name": "Real Travo",
+  "name": "Real Travo",
+  "description": "Professional adventure and travel solutions.",
+  "icons": [
+    {
+      "src": "fulllogo.png",
+      "type": "image/png",
+      "sizes": "192x192",
+      "purpose": "any"
+    },
+    {
+      "src": "fulllogo.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "any"
+    },
+    {
+      "src": "fulllogo.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "maskable"
+    }
+  ],
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#008080",
+  "background_color": "#ffffff"
+}

@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   Menu, Search, X, Clock, TrendingUp, MapPin, Globe, Star, Car, Map as MapIcon,
-  Tent, BedDouble, Home, Mountain, ChevronRight, ChevronLeft,
+  Tent, BedDouble, Home, Mountain, Compass, ChevronRight, ChevronLeft,
 } from "lucide-react";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -28,13 +28,16 @@ const CATS = [
   { key: "activity",      label: "Activities", icon: Mountain, color: "#0EA5E9" },
   { key: "hotel",         label: "Hotels",     icon: BedDouble, color: "#10B981" },
   { key: "campsite",      label: "Campsites",  icon: Tent,    color: "#F59E0B" },
+  { key: "trip",          label: "Tours",      icon: Compass, color: "#EC4899" }, // experiences & guided trips
 ] as const;
 type CatKey = (typeof CATS)[number]["key"];
 
+const TRIP_CATS = ["trip", "guided", "tour", "experience"];
 const catMatch = (key: string, x: any) =>
   key === "activity" ? ["activity", "attraction"].includes(x.category)
   : key === "hotel" ? x.category === "hotel"
   : key === "campsite" ? ["campsite", "resort"].includes(x.category)
+  : key === "trip" ? TRIP_CATS.includes(x.category)
   : key === "accommodation" ? x.category === "airbnb" || x.accommodation_available
   : x.category === key;
 
@@ -45,7 +48,7 @@ const imgOf = (i: any): string | undefined => i.image_url || i.cover_image_url |
 const MiniCard = ({ item, onClick }: { item: any; onClick: () => void }) => (
   <button
     onClick={onClick}
-    className="w-[62vw] sm:w-[220px] shrink-0 snap-start text-left overflow-hidden rounded-xl border border-border bg-card shadow-sm hover:shadow-md transition-shadow"
+    className="w-[62vw] sm:w-[220px] lg:w-[250px] shrink-0 snap-start text-left overflow-hidden rounded-xl border border-border bg-card shadow-sm hover:shadow-md transition-shadow"
   >
     <div className="aspect-[4/3] bg-muted">
       {imgOf(item) && <img src={imgOf(item)} alt={item.title} loading="lazy" className="h-full w-full object-cover" />}
@@ -64,7 +67,7 @@ const MiniCard = ({ item, onClick }: { item: any; onClick: () => void }) => (
 );
 
 const MiniSkeleton = () => (
-  <div className="w-[62vw] sm:w-[220px] shrink-0 overflow-hidden rounded-xl border border-border bg-card">
+  <div className="w-[62vw] sm:w-[220px] lg:w-[250px] shrink-0 overflow-hidden rounded-xl border border-border bg-card">
     <Skeleton className="aspect-[4/3] w-full rounded-none" />
     <div className="space-y-2 p-2.5"><Skeleton className="h-4 w-3/4" /><Skeleton className="h-3 w-1/2" /></div>
   </div>
@@ -94,18 +97,32 @@ const ListCard = ({ item, onClick }: { item: any; onClick: () => void }) => (
 
 const Rail = ({ title, icon: Icon, color, data, loading, onOpen }: {
   title: string; icon: any; color?: string; data: any[]; loading: boolean; onOpen: (id: string) => void;
-}) => (
-  <div className="mb-5">
-    <h2 className="mb-2 flex items-center gap-2 text-lg font-extrabold text-foreground">
-      <Icon className="h-5 w-5" style={{ color: color || "hsl(var(--primary))" }} />{title}
-    </h2>
-    <div className="-mx-4 flex gap-2.5 overflow-x-auto px-4 pb-2 scrollbar-hide snap-x snap-mandatory">
-      {loading || data.length === 0
-        ? [...Array(4)].map((_, i) => <MiniSkeleton key={i} />)
-        : data.map(i => <MiniCard key={i.id} item={i} onClick={() => onOpen(i.id)} />)}
-    </div>
-  </div>
-);
+}) => {
+  const ref = useRef<HTMLDivElement>(null);
+  const scroll = (dir: 1 | -1) => ref.current?.scrollBy({ left: dir * ref.current.clientWidth * 0.8, behavior: "smooth" });
+  const arrow = "hidden md:flex h-9 w-9 items-center justify-center rounded-full border border-border bg-card shadow-sm hover:bg-muted transition-colors";
+  return (
+    <section className="mb-6 md:mb-9">
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className="flex items-center gap-2 text-lg font-extrabold tracking-tight text-foreground md:text-xl">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg" style={{ backgroundColor: `${color || "#0EA5E9"}1F` }}>
+            <Icon className="h-[18px] w-[18px]" style={{ color: color || "hsl(var(--primary))" }} />
+          </span>
+          {title}
+        </h2>
+        <div className="flex gap-2">
+          <button className={arrow} onClick={() => scroll(-1)} aria-label="Scroll left"><ChevronLeft className="h-4 w-4" /></button>
+          <button className={arrow} onClick={() => scroll(1)} aria-label="Scroll right"><ChevronRight className="h-4 w-4" /></button>
+        </div>
+      </div>
+      <div ref={ref} className="-mx-4 flex gap-3 overflow-x-auto scroll-smooth px-4 pb-2 scrollbar-hide snap-x snap-mandatory md:mx-0 md:gap-4 md:px-0">
+        {loading || data.length === 0
+          ? [...Array(5)].map((_, i) => <MiniSkeleton key={i} />)
+          : data.map(i => <MiniCard key={i.id} item={i} onClick={() => onOpen(i.id)} />)}
+      </div>
+    </section>
+  );
+};
 
 /* ───────── Page ───────── */
 const Index = () => {
@@ -212,6 +229,7 @@ const Index = () => {
     else if (cat === "activity") query = query.in("category", ["activity", "attraction"]);
     else if (cat === "hotel") query = query.eq("category", "hotel");
     else if (cat === "campsite") query = query.in("category", ["campsite", "resort"]);
+    else if (cat === "trip") query = query.in("category", TRIP_CATS);
     if (q.trim()) {
       const t = q.trim().replace(/[,()%]/g, " ");
       query = query.or(`title.ilike.%${t}%,region.ilike.%${t}%,country.ilike.%${t}%,location_name.ilike.%${t}%`);
@@ -345,10 +363,10 @@ const Index = () => {
       )}
 
       {focus ? searchPanel : (
-        <main className="container mx-auto px-4 pb-10 pt-16 md:px-6 md:pt-6">
+        <main className="container mx-auto max-w-7xl px-4 pb-14 pt-16 md:px-8 md:pt-8">
           {/* Search bar (opens the search panel) */}
           <button onClick={() => setFocus(true)}
-            className="flex h-[50px] w-full items-center gap-2 rounded-full border border-border bg-card px-4 text-left">
+            className="mx-auto flex h-[50px] w-full max-w-2xl items-center gap-2 rounded-full border border-border bg-card px-4 text-left shadow-sm transition-shadow hover:shadow-md md:h-14 md:px-6">
             <Search className="h-5 w-5 text-muted-foreground" />
             <span className={`flex-1 truncate ${q ? "text-foreground" : "text-muted-foreground"}`}>{q || "Search — place, region, country"}</span>
             {q && (
@@ -359,23 +377,23 @@ const Index = () => {
           </button>
 
           {/* Categories */}
-          <div className="mt-4 grid grid-cols-4 gap-2 md:mx-auto md:max-w-xl">
+          <div className="mt-4 grid grid-cols-5 gap-1 md:mt-6 md:flex md:flex-wrap md:justify-center md:gap-3">
             {CATS.map(c => {
               const active = cat === c.key;
               return (
-                <button key={c.key} onClick={() => setCat(active ? null : c.key)} className="flex flex-col items-center py-1.5">
-                  <span className="flex h-[52px] w-[52px] items-center justify-center rounded-full transition-all"
+                <button key={c.key} onClick={() => setCat(active ? null : c.key)} className="flex flex-col items-center py-1.5 md:flex-row md:gap-2.5 md:rounded-full md:border md:border-border md:bg-card md:py-2 md:pl-2.5 md:pr-5 md:shadow-sm md:hover:shadow-md md:transition-shadow">
+                  <span className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-full transition-all"
                     style={{ backgroundColor: active ? c.color : `${c.color}1F`, border: active ? "none" : `1px solid ${c.color}55`, boxShadow: active ? `0 3px 8px ${c.color}59` : "none" }}>
                     <c.icon className="h-6 w-6" style={{ color: active ? "#fff" : c.color }} />
                   </span>
-                  <span className="mt-1 text-[11px] font-extrabold" style={{ color: active ? c.color : undefined }}>{c.label}</span>
+                  <span className="mt-1 text-[11px] font-extrabold md:mt-0 md:text-sm" style={{ color: active ? c.color : undefined }}>{c.label}</span>
                 </button>
               );
             })}
           </div>
 
           {/* Services */}
-          <div className="mb-4 mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <div className="mx-auto mb-6 mt-4 grid max-w-3xl grid-cols-1 gap-2.5 sm:grid-cols-2 md:mb-9 md:mt-7 md:gap-4">
             {[
               { icon: Car, title: "Airport transfer", sub: "Airport pickup", color: "#0B4F6C", to: ROUTES.airportTransfer },
               { icon: MapIcon, title: "Custom trip", sub: "Plan your trip", color: "#E8890C", to: ROUTES.customTrip },
@@ -396,12 +414,12 @@ const Index = () => {
           {rails.map(r => <Rail key={r.title} {...r} onOpen={openListing} />)}
 
           {/* Main list */}
-          <h2 className="mb-3 mt-2 text-lg font-extrabold text-foreground">
+          <h2 className="mb-4 mt-2 text-lg font-extrabold tracking-tight text-foreground md:text-2xl">
             {q ? `Results for “${q}”` : cat ? catLabel(cat) : "All places"}
           </h2>
 
           {loading ? (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:gap-5 lg:grid-cols-3 xl:grid-cols-4">
               {[...Array(PAGE_SIZE / 2)].map((_, i) => <Skeleton key={i} className="h-64 w-full rounded-2xl" />)}
             </div>
           ) : rows.length === 0 ? (
@@ -410,7 +428,7 @@ const Index = () => {
               {listError && <button onClick={load} className="rounded-full border border-border px-5 py-2 text-sm font-bold text-foreground">Try again</button>}
             </div>
           ) : (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:gap-5 lg:grid-cols-3 xl:grid-cols-4">
               {rows.map(item => <ListCard key={item.id} item={item} onClick={() => openListing(item.id)} />)}
             </div>
           )}

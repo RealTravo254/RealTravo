@@ -1,16 +1,14 @@
+import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
-  Menu, Search, X, Clock, TrendingUp, MapPin, Globe, Star, Car, Map as MapIcon,
+  Search, X, Clock, TrendingUp, MapPin, Globe, Star, Car, Map as MapIcon,
   Tent, BedDouble, Home, Mountain, Compass, ChevronRight, ChevronLeft,
 } from "lucide-react";
-import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
-import { NavigationDrawer } from "@/components/NavigationDrawer";
-import { NotificationBell } from "@/components/NotificationBell";
 import { SEOHead } from "@/components/SEOHead";
 import { useSearchFocus } from "@/components/PageLayout";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/lib/rnSupabase"; // same database as the mobile app
 import { useGeolocation } from "@/hooks/useGeolocation";
 
 /* ───────── Config — adjust these to match your routes / categories ───────── */
@@ -18,6 +16,11 @@ const ROUTES = {
   listing: (id: string) => `/listing/${id}`, // ← change if your detail route differs
   airportTransfer: "/airport-transfer",
   customTrip: "/custom-trip",
+};
+// Colours of the app (lib/theme "C"). Replace with the exact values from theme.js if they differ.
+const THEME: Record<string, string> = {
+  "--rt-bg": "#F4F7F4", "--rt-text": "#1B2B22", "--rt-muted": "#6B7A70",
+  "--rt-border": "#DCE3DC", "--rt-primary": "#1F4D3A",
 };
 const PAGE_SIZE = 12;
 const RECENT_KEY = "recent_searches";
@@ -48,16 +51,16 @@ const imgOf = (i: any): string | undefined => i.image_url || i.cover_image_url |
 const MiniCard = ({ item, onClick }: { item: any; onClick: () => void }) => (
   <button
     onClick={onClick}
-    className="w-[62vw] sm:w-[220px] lg:w-[250px] shrink-0 snap-start text-left overflow-hidden rounded-xl border border-border bg-card shadow-sm hover:shadow-md transition-shadow"
+    className="w-[62vw] sm:w-[220px] lg:w-[250px] shrink-0 snap-start text-left overflow-hidden rounded-xl border border-[color:var(--rt-border)] bg-white shadow-sm hover:shadow-md transition-shadow"
   >
-    <div className="aspect-[4/3] bg-muted">
+    <div className="aspect-[4/3] bg-[color:var(--rt-border)]">
       {imgOf(item) && <img src={imgOf(item)} alt={item.title} loading="lazy" className="h-full w-full object-cover" />}
     </div>
     <div className="p-2.5">
-      <p className="truncate text-sm font-bold text-foreground">{item.title}</p>
-      <p className="truncate text-xs text-muted-foreground">{item.region || item.country}</p>
+      <p className="truncate text-sm font-bold text-[color:var(--rt-text)]">{item.title}</p>
+      <p className="truncate text-xs text-[color:var(--rt-muted)]">{item.region || item.country}</p>
       {item.rating_avg > 0 && (
-        <p className="mt-1 flex items-center gap-1 text-xs font-semibold text-foreground">
+        <p className="mt-1 flex items-center gap-1 text-xs font-semibold text-[color:var(--rt-text)]">
           <Star className="h-3 w-3 fill-yellow-400 text-yellow-400" />
           {Number(item.rating_avg).toFixed(1)}
         </p>
@@ -67,7 +70,7 @@ const MiniCard = ({ item, onClick }: { item: any; onClick: () => void }) => (
 );
 
 const MiniSkeleton = () => (
-  <div className="w-[62vw] sm:w-[220px] lg:w-[250px] shrink-0 overflow-hidden rounded-xl border border-border bg-card">
+  <div className="w-[62vw] sm:w-[220px] lg:w-[250px] shrink-0 overflow-hidden rounded-xl border border-[color:var(--rt-border)] bg-white">
     <Skeleton className="aspect-[4/3] w-full rounded-none" />
     <div className="space-y-2 p-2.5"><Skeleton className="h-4 w-3/4" /><Skeleton className="h-3 w-1/2" /></div>
   </div>
@@ -76,14 +79,14 @@ const MiniSkeleton = () => (
 const ListCard = ({ item, onClick }: { item: any; onClick: () => void }) => (
   <button
     onClick={onClick}
-    className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card text-left shadow-sm hover:shadow-md transition-shadow"
+    className="flex flex-col overflow-hidden rounded-2xl border border-[color:var(--rt-border)] bg-white text-left shadow-sm hover:shadow-md transition-shadow"
   >
-    <div className="aspect-[2/1] bg-muted">
+    <div className="aspect-[2/1] bg-[color:var(--rt-border)]">
       {imgOf(item) && <img src={imgOf(item)} alt={item.title} loading="lazy" className="h-full w-full object-cover" />}
     </div>
     <div className="flex flex-1 flex-col gap-1 p-3">
-      <p className="truncate text-base font-bold text-foreground">{item.title}</p>
-      <p className="flex items-center gap-1 truncate text-sm text-muted-foreground">
+      <p className="truncate text-base font-bold text-[color:var(--rt-text)]">{item.title}</p>
+      <p className="flex items-center gap-1 truncate text-sm text-[color:var(--rt-muted)]">
         <MapPin className="h-3.5 w-3.5 shrink-0" />{[item.location_name, item.region, item.country].filter(Boolean).join(", ")}
       </p>
       {item.rating_avg > 0 && (
@@ -100,13 +103,13 @@ const Rail = ({ title, icon: Icon, color, data, loading, onOpen }: {
 }) => {
   const ref = useRef<HTMLDivElement>(null);
   const scroll = (dir: 1 | -1) => ref.current?.scrollBy({ left: dir * ref.current.clientWidth * 0.8, behavior: "smooth" });
-  const arrow = "hidden md:flex h-9 w-9 items-center justify-center rounded-full border border-border bg-card shadow-sm hover:bg-muted transition-colors";
+  const arrow = "hidden md:flex h-9 w-9 items-center justify-center rounded-full border border-[color:var(--rt-border)] bg-white shadow-sm hover:bg-black/5 transition-colors";
   return (
     <section className="mb-6 md:mb-9">
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="flex items-center gap-2 text-lg font-extrabold tracking-tight text-foreground md:text-xl">
+        <h2 className="flex items-center gap-2 text-lg font-extrabold tracking-tight text-[color:var(--rt-text)] md:text-xl">
           <span className="flex h-8 w-8 items-center justify-center rounded-lg" style={{ backgroundColor: `${color || "#0EA5E9"}1F` }}>
-            <Icon className="h-[18px] w-[18px]" style={{ color: color || "hsl(var(--primary))" }} />
+            <Icon className="h-[18px] w-[18px]" style={{ color: color || "var(--rt-primary)" }} />
           </span>
           {title}
         </h2>
@@ -130,7 +133,6 @@ const Index = () => {
   const { position, requestLocation } = useGeolocation();
   const { setSearchFocused } = useSearchFocus();
 
-  const [drawerOpen, setDrawerOpen] = useState(false);
   const [focus, setFocusLocal] = useState(false);
   const [text, setText] = useState("");
   const [q, setQ] = useState("");
@@ -169,7 +171,7 @@ const Index = () => {
           if (data?.length) { if (active) { setTop(data); setWhere("near you"); } return; }
         }
         const iso = navigator.language?.split("-")[1]?.toUpperCase() || DEFAULT_COUNTRY_ISO;
-        const { data: c } = await supabase.from("countries").select("name").eq("iso_code", iso).maybeSingle();
+        const { data: c } = await supabase.from("countries").select("name").eq("code", iso).maybeSingle();
         let query = supabase.from("listing_cards").select("*").order("rating_avg", { ascending: false }).limit(80);
         if (c?.name) query = query.eq("country", c.name);
         const { data, error } = await query;
@@ -268,16 +270,16 @@ const Index = () => {
 
   /* ───── Search panel ───── */
   const Row = ({ icon: Icon, label, sub, onClick }: any) => (
-    <button onClick={onClick} className="flex w-full items-center gap-3 py-2.5 text-left hover:bg-muted/50">
-      <Icon className="h-5 w-5 shrink-0 text-muted-foreground" />
-      <span className="flex-1 truncate text-foreground">{label}</span>
-      {sub && <span className="text-xs text-muted-foreground">{sub}</span>}
+    <button onClick={onClick} className="flex w-full items-center gap-3 py-2.5 text-left hover:bg-black/5">
+      <Icon className="h-5 w-5 shrink-0 text-[color:var(--rt-muted)]" />
+      <span className="flex-1 truncate text-[color:var(--rt-text)]">{label}</span>
+      {sub && <span className="text-xs text-[color:var(--rt-muted)]">{sub}</span>}
     </button>
   );
   const Section = ({ title, action, children }: any) => (
     <div className="mb-4">
-      <div className="flex items-center border-b border-border pb-1">
-        <h3 className="flex-1 font-extrabold text-foreground">{title}</h3>{action}
+      <div className="flex items-center border-b border-[color:var(--rt-border)] pb-1">
+        <h3 className="flex-1 font-extrabold text-[color:var(--rt-text)]">{title}</h3>{action}
       </div>
       {children}
     </div>
@@ -287,28 +289,28 @@ const Index = () => {
   const listSugg = sugg.filter(s => s.kind === "listing");
 
   const searchPanel = (
-    <div className="container mx-auto max-w-2xl px-4 pb-10 pt-4">
+    <div className="container mx-auto max-w-2xl px-4 pb-24 pt-[calc(env(safe-area-inset-top,0px)+4rem)] md:pt-[calc(env(safe-area-inset-top,0px)+5rem)]">
       <div className="flex items-center gap-3">
-        <div className="flex h-12 flex-1 items-center gap-2 rounded-full border border-border bg-card px-4">
-          <Search className="h-5 w-5 text-muted-foreground" />
+        <div className="flex h-12 flex-1 items-center gap-2 rounded-full border border-[color:var(--rt-border)] bg-white px-4">
+          <Search className="h-5 w-5 text-[color:var(--rt-muted)]" />
           <input
             autoFocus
             value={text}
             onChange={e => { setText(e.target.value); if (!e.target.value) setQ(""); }}
             onKeyDown={e => e.key === "Enter" && submit()}
             placeholder="Search — place, region, country"
-            className="flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground"
+            className="flex-1 bg-transparent text-[color:var(--rt-text)] outline-none placeholder:text-[color:var(--rt-muted)]"
           />
-          {text && <button onClick={() => { setText(""); setQ(""); }} aria-label="Clear"><X className="h-5 w-5 text-muted-foreground" /></button>}
+          {text && <button onClick={() => { setText(""); setQ(""); }} aria-label="Clear"><X className="h-5 w-5 text-[color:var(--rt-muted)]" /></button>}
         </div>
-        <button onClick={closeSearch} className="font-bold text-primary">Cancel</button>
+        <button onClick={closeSearch} className="font-bold text-[color:var(--rt-primary)]">Cancel</button>
       </div>
 
       <div className="mt-4">
         {!typing ? (
           <>
             {recent.length > 0 && (
-              <Section title="Recent searches" action={<button onClick={clearRecent} className="text-primary">Clear</button>}>
+              <Section title="Recent searches" action={<button onClick={clearRecent} className="text-[color:var(--rt-primary)]">Clear</button>}>
                 {recent.map(t => <Row key={t} icon={Clock} label={t} onClick={() => pickTerm(t)} />)}
               </Section>
             )}
@@ -320,7 +322,7 @@ const Index = () => {
           <>
             {locSugg.length > 0 && <Section title="Locations">{locSugg.map((s, i) => <Row key={i} icon={s.kind === "destination" ? Globe : MapPin} label={s.label} onClick={() => pickTerm(s.label)} />)}</Section>}
             {listSugg.length > 0 && <Section title="Places">{listSugg.map((s, i) => <Row key={i} icon={Star} label={s.label} sub={s.category ? catLabel(s.category) : ""} onClick={() => pickListing(s.listing_id, s.label)} />)}</Section>}
-            {sugg.length === 0 && <p className="my-5 text-center text-sm text-muted-foreground">No suggestions. Press Enter to search for “{text}”.</p>}
+            {sugg.length === 0 && <p className="my-5 text-center text-sm text-[color:var(--rt-muted)]">No suggestions. Press Enter to search for “{text}”.</p>}
           </>
         )}
       </div>
@@ -329,7 +331,7 @@ const Index = () => {
 
   /* ───── Page ───── */
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-[color:var(--rt-bg)]" style={THEME as React.CSSProperties}>
       <SEOHead
         title="Realtravo - Accommodation, trips, experiences & adventures"
         description="Discover and book exciting trips, stays and adventure experiences. Your gateway to unforgettable travel."
@@ -341,37 +343,16 @@ const Index = () => {
         }}
       />
 
-      {/* Mobile top bar */}
-      {!focus && (
-        <div className="pointer-events-none fixed inset-x-0 top-0 z-[100] flex items-center justify-between px-4 md:hidden"
-          style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 10px)", paddingBottom: 10 }}>
-          <div className="pointer-events-auto rounded-xl" style={{ backgroundColor: "rgba(0,0,0,0.65)", backdropFilter: "blur(14px)" }}>
-            <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
-              <SheetTrigger asChild>
-                <button className="flex h-9 w-9 items-center justify-center text-white" aria-label="Open menu"><Menu className="h-5 w-5" /></button>
-              </SheetTrigger>
-              <SheetContent side="left" className="h-screen w-[80vw] max-w-sm border-none p-0">
-                <NavigationDrawer onClose={() => setDrawerOpen(false)} />
-              </SheetContent>
-            </Sheet>
-          </div>
-          <div className="pointer-events-auto rounded-xl [&_button]:h-9 [&_button]:w-9 [&_button]:text-white"
-            style={{ backgroundColor: "rgba(0,0,0,0.65)", backdropFilter: "blur(14px)" }}>
-            <NotificationBell />
-          </div>
-        </div>
-      )}
-
       {focus ? searchPanel : (
-        <main className="container mx-auto max-w-7xl px-4 pb-14 pt-16 md:px-8 md:pt-8">
+        <main className="container mx-auto max-w-7xl px-4 pb-24 pt-[calc(env(safe-area-inset-top,0px)+4.5rem)] md:pt-[calc(env(safe-area-inset-top,0px)+5.5rem)] md:px-8 md:pb-14">
           {/* Search bar (opens the search panel) */}
           <button onClick={() => setFocus(true)}
-            className="mx-auto flex h-[50px] w-full max-w-2xl items-center gap-2 rounded-full border border-border bg-card px-4 text-left shadow-sm transition-shadow hover:shadow-md md:h-14 md:px-6">
-            <Search className="h-5 w-5 text-muted-foreground" />
-            <span className={`flex-1 truncate ${q ? "text-foreground" : "text-muted-foreground"}`}>{q || "Search — place, region, country"}</span>
+            className="mx-auto flex h-[50px] w-full max-w-2xl items-center gap-2 rounded-full border border-[color:var(--rt-border)] bg-white px-4 text-left shadow-sm transition-shadow hover:shadow-md md:h-14 md:px-6">
+            <Search className="h-5 w-5 text-[color:var(--rt-muted)]" />
+            <span className={`flex-1 truncate ${q ? "text-[color:var(--rt-text)]" : "text-[color:var(--rt-muted)]"}`}>{q || "Search — place, region, country"}</span>
             {q && (
               <span role="button" aria-label="Clear search" onClick={e => { e.stopPropagation(); setText(""); setQ(""); }}>
-                <X className="h-5 w-5 text-muted-foreground" />
+                <X className="h-5 w-5 text-[color:var(--rt-muted)]" />
               </span>
             )}
           </button>
@@ -381,7 +362,7 @@ const Index = () => {
             {CATS.map(c => {
               const active = cat === c.key;
               return (
-                <button key={c.key} onClick={() => setCat(active ? null : c.key)} className="flex flex-col items-center py-1.5 md:flex-row md:gap-2.5 md:rounded-full md:border md:border-border md:bg-card md:py-2 md:pl-2.5 md:pr-5 md:shadow-sm md:hover:shadow-md md:transition-shadow">
+                <button key={c.key} onClick={() => setCat(active ? null : c.key)} className="flex flex-col items-center py-1.5 md:flex-row md:gap-2.5 md:rounded-full md:border md:border-[color:var(--rt-border)] md:bg-white md:py-2 md:pl-2.5 md:pr-5 md:shadow-sm md:hover:shadow-md md:transition-shadow">
                   <span className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-full transition-all"
                     style={{ backgroundColor: active ? c.color : `${c.color}1F`, border: active ? "none" : `1px solid ${c.color}55`, boxShadow: active ? `0 3px 8px ${c.color}59` : "none" }}>
                     <c.icon className="h-6 w-6" style={{ color: active ? "#fff" : c.color }} />
@@ -414,7 +395,7 @@ const Index = () => {
           {rails.map(r => <Rail key={r.title} {...r} onOpen={openListing} />)}
 
           {/* Main list */}
-          <h2 className="mb-4 mt-2 text-lg font-extrabold tracking-tight text-foreground md:text-2xl">
+          <h2 className="mb-4 mt-2 text-lg font-extrabold tracking-tight text-[color:var(--rt-text)] md:text-2xl">
             {q ? `Results for “${q}”` : cat ? catLabel(cat) : "All places"}
           </h2>
 
@@ -423,9 +404,9 @@ const Index = () => {
               {[...Array(PAGE_SIZE / 2)].map((_, i) => <Skeleton key={i} className="h-64 w-full rounded-2xl" />)}
             </div>
           ) : rows.length === 0 ? (
-            <div className="my-10 flex flex-col items-center gap-3 text-center text-muted-foreground">
+            <div className="my-10 flex flex-col items-center gap-3 text-center text-[color:var(--rt-muted)]">
               <p>{listError ? `Could not load places: ${listError}` : "No places found."}</p>
-              {listError && <button onClick={load} className="rounded-full border border-border px-5 py-2 text-sm font-bold text-foreground">Try again</button>}
+              {listError && <button onClick={load} className="rounded-full border border-[color:var(--rt-border)] px-5 py-2 text-sm font-bold text-[color:var(--rt-text)]">Try again</button>}
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:gap-5 lg:grid-cols-3 xl:grid-cols-4">
@@ -436,12 +417,12 @@ const Index = () => {
           {(page > 0 || hasMore) && (
             <div className="mt-6 flex items-center justify-center gap-4">
               <button disabled={page === 0} onClick={() => setPage(p => p - 1)}
-                className="flex items-center gap-1 rounded-full border border-border bg-card px-4 py-2 text-sm font-bold disabled:opacity-40">
+                className="flex items-center gap-1 rounded-full border border-[color:var(--rt-border)] bg-white px-4 py-2 text-sm font-bold disabled:opacity-40">
                 <ChevronLeft className="h-4 w-4" />Previous
               </button>
-              <span className="text-sm text-muted-foreground">Page {page + 1}</span>
+              <span className="text-sm text-[color:var(--rt-muted)]">Page {page + 1}</span>
               <button disabled={!hasMore} onClick={() => setPage(p => p + 1)}
-                className="flex items-center gap-1 rounded-full border border-border bg-card px-4 py-2 text-sm font-bold disabled:opacity-40">
+                className="flex items-center gap-1 rounded-full border border-[color:var(--rt-border)] bg-white px-4 py-2 text-sm font-bold disabled:opacity-40">
                 Next<ChevronRight className="h-4 w-4" />
               </button>
             </div>

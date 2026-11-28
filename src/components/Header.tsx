@@ -9,7 +9,6 @@ import { Link, useNavigate, useLocation } from "react-router-dom";
 import { NotificationBell } from "./NotificationBell";
 
 const FOREST = "#1F4D3A";
-const FOREST_DEEP = "#123322";
 
 // Change this if your profile page lives on a different route.
 const PROFILE_PATH = "/profile";
@@ -38,7 +37,12 @@ export interface HeaderProps {
   __fromLayout?: boolean;
 }
 
-export const Header = ({ onSearchClick, showSearchIcon = true, className, __fromLayout }: HeaderProps) => {
+/**
+ * White header on every main page (same as the app's ScreenHeader):
+ * menu, logo, search icon (after scrolling, on the home page) and notification bell.
+ * Height: 56px + the device's top safe area.
+ */
+export const Header = ({ showSearchIcon = true, className, __fromLayout }: HeaderProps) => {
   useInjectFonts();
 
   const navigate = useNavigate();
@@ -54,69 +58,43 @@ export const Header = ({ onSearchClick, showSearchIcon = true, className, __from
 
   useEffect(() => {
     const handleScroll = () => setHasScrolled(window.scrollY > 50);
-    window.addEventListener("scroll", handleScroll);
+    handleScroll();
+    window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
-  // Close the menu whenever the route changes.
-  useEffect(() => {
-    setMenuOpen(false);
-  }, [location.pathname]);
+  useEffect(() => { setMenuOpen(false); }, [location.pathname]);
 
-  // Close the menu with Escape.
   useEffect(() => {
     if (!menuOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMenuOpen(false);
-    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setMenuOpen(false); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [menuOpen]);
 
   useEffect(() => {
     const fetchUserProfile = async () => {
-      if (!user) {
-        setFirstName("");
-        return;
-      }
+      if (!user) { setFirstName(""); return; }
       const { data, error } = await supabase
-        .from("profiles")
-        .select("first_name, name")
-        .eq("id", user.id)
-        .maybeSingle();
-
-      if (error) {
-        console.error("Error fetching profile:", error.message);
-        return;
-      }
-
-      if (data) {
-        const fname = data.first_name || (data.name ? data.name.split(" ")[0] : "");
-        setFirstName(fname);
-      }
+        .from("profiles").select("first_name, name").eq("id", user.id).maybeSingle();
+      if (error) { console.error("Error fetching profile:", error.message); return; }
+      if (data) setFirstName(data.first_name || (data.name ? data.name.split(" ")[0] : ""));
     };
-
     fetchUserProfile();
   }, [user]);
 
   if (!__fromLayout) return null;
 
-  const headerIconStyles =
-    "h-8 w-8 rounded-lg flex items-center justify-center transition-all duration-200 active:scale-90 text-white hover:bg-white/20";
+  const iconBtn =
+    "h-10 w-10 rounded-xl flex items-center justify-center text-foreground transition-all duration-200 active:scale-90 hover:bg-muted";
 
-  // Profile icon → profile page (guests get the login modal).
   const handleAccountClick = () => {
     setMenuOpen(false);
-    if (user) {
-      navigate(PROFILE_PATH);
-    } else {
-      openAuthModal("login");
-    }
+    if (user) navigate(PROFILE_PATH);
+    else openAuthModal("login");
   };
 
-  const goToExploreSearch = () => {
-    navigate("/explore", { state: { openSearch: true } });
-  };
+  const goToExploreSearch = () => navigate("/explore", { state: { openSearch: true } });
 
   const NAV_ITEMS = [
     { to: "/", icon: <Home className="h-4 w-4" />, label: t("nav.home") },
@@ -125,7 +103,7 @@ export const Header = ({ onSearchClick, showSearchIcon = true, className, __from
 
   return (
     <header
-      className={`z-[100] items-center fixed top-0 left-0 right-0 flex py-1.5 pt-[max(0.375rem,env(safe-area-inset-top))] transition-colors duration-300 ${className || ""}`}
+      className={`fixed inset-x-0 top-0 z-[100] border-b border-border bg-white pt-[env(safe-area-inset-top,0px)] ${className || ""}`}
       style={{ fontFamily: FONT_BODY }}
     >
       {/* Dim backdrop while the menu is open — tap to close */}
@@ -134,44 +112,42 @@ export const Header = ({ onSearchClick, showSearchIcon = true, className, __from
           type="button"
           aria-label="Close menu"
           onClick={() => setMenuOpen(false)}
-          className="fixed inset-0 -z-20 bg-black/35 backdrop-blur-[2px] cursor-default"
+          className="fixed inset-0 -z-10 cursor-default bg-black/35 backdrop-blur-[2px]"
         />
       )}
 
-      {/* Header background: always on desktop, on mobile only while the menu is open */}
-      <div
-        className={`absolute inset-0 -z-10 ${menuOpen ? "block" : "hidden md:block"}`}
-        style={{ background: `linear-gradient(135deg, ${FOREST} 0%, ${FOREST_DEEP} 100%)` }}
-      />
-
-      <div className="container mx-auto px-3 flex items-center justify-between h-full">
-        <div className="flex items-center gap-1.5">
+      <div className="container mx-auto flex h-14 max-w-7xl items-center justify-between px-3 md:px-8">
+        {/* Left: menu + logo */}
+        <div className="flex items-center gap-1">
           <button
             type="button"
-            className={headerIconStyles}
+            className={iconBtn}
             aria-label={menuOpen ? "Close menu" : "Open menu"}
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen((o) => !o)}
           >
-            {menuOpen ? <X className="h-5 w-5 stroke-[2.5]" /> : <Menu className="h-5 w-5 stroke-[2.5]" />}
+            {menuOpen ? <X className="h-6 w-6 stroke-[2.25]" /> : <Menu className="h-6 w-6 stroke-[2.25]" />}
           </button>
 
-          <Link to="/" className="flex items-center gap-2 group ml-1">
+          <Link to="/" className="ml-1 flex items-center" aria-label="Real Travo home">
             <span
-              className="text-base text-white hidden md:inline"
-              style={{ fontFamily: FONT_DISPLAY, fontStyle: "italic", fontWeight: 600, letterSpacing: "-0.01em" }}
+              className="text-xl"
+              style={{ fontFamily: FONT_DISPLAY, fontStyle: "italic", fontWeight: 600, letterSpacing: "-0.01em", color: FOREST }}
             >
               Real Travo
             </span>
           </Link>
         </div>
 
-        <nav className="hidden lg:flex items-center gap-6">
+        {/* Centre: desktop links */}
+        <nav className="hidden items-center gap-7 lg:flex">
           {NAV_ITEMS.map((item) => (
             <Link
               key={item.to}
               to={item.to}
-              className="flex items-center gap-1.5 text-[13px] font-medium text-white/80 hover:text-white transition-colors"
+              className={`flex items-center gap-1.5 text-sm font-medium transition-colors hover:text-foreground ${
+                location.pathname === item.to ? "text-foreground" : "text-muted-foreground"
+              }`}
             >
               {item.icon}
               <span>{item.label}</span>
@@ -179,48 +155,46 @@ export const Header = ({ onSearchClick, showSearchIcon = true, className, __from
           ))}
         </nav>
 
-        <div className="flex items-center gap-1.5">
+        {/* Right: search (home, after scrolling) + bell + account */}
+        <div className="flex items-center gap-1">
           {showSearchIcon && isIndexPage && (
-            <div className="w-8 h-8 shrink-0 flex items-center justify-center overflow-hidden">
-              <button
-                onClick={goToExploreSearch}
-                className={`${headerIconStyles} transition-all duration-300 ${
-                  hasScrolled ? "opacity-100 scale-100" : "opacity-0 scale-75 pointer-events-none"
-                }`}
-                aria-label="Search"
-                tabIndex={hasScrolled ? 0 : -1}
-              >
-                <Search className="h-4 w-4" />
-              </button>
-            </div>
+            <button
+              onClick={goToExploreSearch}
+              className={`${iconBtn} transition-all duration-300 ${
+                hasScrolled ? "scale-100 opacity-100" : "pointer-events-none scale-75 opacity-0"
+              }`}
+              aria-label="Search"
+              tabIndex={hasScrolled ? 0 : -1}
+            >
+              <Search className="h-5 w-5" />
+            </button>
           )}
 
-          <div className="hidden md:flex [&_button]:text-white [&_button]:h-8 [&_button]:w-8 [&_[data-radix-popper-content-wrapper]]:!max-w-[320px]">
+          <div className="flex [&_button]:h-10 [&_button]:w-10 [&_button]:text-foreground [&_[data-radix-popper-content-wrapper]]:!max-w-[320px]">
             <NotificationBell />
           </div>
 
-          {/* Account: round icon with the first name underneath */}
           <button
             type="button"
             onClick={handleAccountClick}
             aria-label="Profile"
-            className="flex flex-col items-center gap-px px-1 text-white transition-transform active:scale-95"
+            className="flex flex-col items-center gap-px px-1.5 text-foreground transition-transform active:scale-95"
           >
-            <span className="h-6 w-6 rounded-full bg-white/15 border border-white/25 flex items-center justify-center hover:bg-white/25 transition-colors">
-              <UserRound className="h-3.5 w-3.5" />
+            <span className="flex h-7 w-7 items-center justify-center rounded-full border border-border bg-muted transition-colors hover:bg-muted/70">
+              <UserRound className="h-4 w-4" />
             </span>
-            <span className="text-[9px] font-medium leading-none max-w-[56px] truncate text-white/90">
+            <span className="max-w-[56px] truncate text-[9px] font-medium leading-none text-muted-foreground">
               {user ? firstName || t("nav.profile") : "Guest"}
             </span>
           </button>
         </div>
       </div>
 
-      {/* Dropdown menu — opens downwards, right below the header */}
-      <div className="absolute top-full left-0 right-0 z-10 pointer-events-none" aria-hidden={!menuOpen}>
-        <div className="container mx-auto px-3">
+      {/* Dropdown menu — opens right below the header */}
+      <div className="pointer-events-none absolute left-0 right-0 top-full z-10" aria-hidden={!menuOpen}>
+        <div className="container mx-auto max-w-7xl px-3 md:px-8">
           <div
-            className="pointer-events-auto w-full md:max-w-[360px] mt-1.5 rounded-3xl overflow-hidden shadow-2xl bg-white origin-top"
+            className="pointer-events-auto mt-1.5 w-full origin-top overflow-hidden rounded-3xl bg-white shadow-2xl md:max-w-[360px]"
             style={{
               opacity: menuOpen ? 1 : 0,
               transform: menuOpen ? "translateY(0) scale(1)" : "translateY(-10px) scale(0.98)",
